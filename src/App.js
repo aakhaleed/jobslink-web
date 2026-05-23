@@ -17,6 +17,11 @@ import Workers from './pages/Workers'
 import Chat from './pages/Chat'
 import Wallet from './pages/Wallet'
 import Profile from './pages/Profile'
+import Notifications from './pages/Notifications'
+import OngoingJobs from './pages/OngoingJobs'
+import CompletedJobs from './pages/CompletedJobs'
+import QuickMatch from './pages/QuickMatch'
+import WorkerSetup from './pages/WorkerSetup'
 
 // Protected route — redirects to login if not authenticated
 const ProtectedRoute = ({ children }) => {
@@ -41,6 +46,11 @@ export default function App() {
       <Route path="/chat" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
       <Route path="/wallet" element={<ProtectedRoute><Wallet /></ProtectedRoute>} />
       <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+      <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
+      <Route path="/ongoing" element={<ProtectedRoute><OngoingJobs /></ProtectedRoute>} />
+      <Route path="/completed" element={<ProtectedRoute><CompletedJobs /></ProtectedRoute>} />
+      <Route path="/quick-match/:jobId" element={<ProtectedRoute><QuickMatch /></ProtectedRoute>} />
+      <Route path="/setup-profile" element={<ProtectedRoute><WorkerSetup /></ProtectedRoute>} />
     </Routes>
   )
 }

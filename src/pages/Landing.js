@@ -1,6 +1,5 @@
 // src/pages/Landing.js
 import { useNavigate } from 'react-router-dom'
-
 const categories = [
   { icon: '🔧', name: 'Mechanics', count: '2,400+' },
   { icon: '✂️', name: 'Barbers', count: '1,800+' },

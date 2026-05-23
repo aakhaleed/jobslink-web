@@ -52,22 +52,30 @@ export default function PostJob() {
   }
 
   const handleSubmit = async (e) => {
-    e.preventDefault()
-    if (!form.title || !form.description || !form.category || !form.state) {
-      toast.error('Please fill in all required fields')
-      return
-    }
-    setLoading(true)
-    try {
-      const res = await postJob(form)
-      toast.success('Job posted successfully!')
-      navigate(`/jobs/${res.data.data.job.id}`)
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Could not post job')
-    } finally {
-      setLoading(false)
-    }
+  e.preventDefault()
+  if (!form.title || !form.description || !form.category || !form.state) {
+    toast.error('Please fill in all required fields')
+    return
   }
+  setLoading(true)
+  try {
+    const res = await postJob(form)
+    const jobId = res.data.data.job.id
+    toast.success('Job posted successfully!')
+
+    // If quick match redirect to quick match page
+    // If bidding redirect to job detail page
+    if (form.hire_type === 'quick_match') {
+      navigate(`/quick-match/${jobId}`)
+    } else {
+      navigate(`/jobs/${jobId}`)
+    }
+  } catch (err) {
+    toast.error(err.response?.data?.message || 'Could not post job')
+  } finally {
+    setLoading(false)
+  }
+}
 
   const inputStyle = {
     width: '100%',
