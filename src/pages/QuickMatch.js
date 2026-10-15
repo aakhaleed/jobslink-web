@@ -4,7 +4,12 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import Layout from '../components/Layout'
-import { getJob, getQuickMatch, quickMatchHire } from '../api/jobs.api'
+import {
+  getJob,
+  getQuickMatch,
+  getMatchedWorkers,
+  quickMatchHire
+} from '../api/jobs.api'
 import toast from 'react-hot-toast'
 import {
   FiMapPin, FiStar, FiCheckCircle,
@@ -25,6 +30,7 @@ export default function QuickMatch() {
   const [workers, setWorkers] = useState([])
   const [loading, setLoading] = useState(true)
   const [assigning, setAssigning] = useState(null)
+  const [showingAll, setShowingAll] = useState(false)
   const { confirm, showConfirm, hideConfirm } = useConfirm()
 
   useEffect(() => { fetchData() }, [jobId])
@@ -43,6 +49,21 @@ export default function QuickMatch() {
       setLoading(false)
     }
   }
+
+  const loadMoreWorkers = async () => {
+  try {
+    const res = await getMatchedWorkers(jobId)
+
+    setWorkers(res.data.data.workers || [])
+
+    setShowingAll(true)
+
+    toast.success('Showing more matching workers')
+
+  } catch (err) {
+    toast.error('Could not load more workers')
+  }
+}
 
  const handleHire = (worker) => {
   showConfirm({
@@ -106,7 +127,12 @@ export default function QuickMatch() {
             </div>
           </div>
           <div style={{ fontSize: '13px', color: '#888' }}>
-            We found <strong>{workers.length} verified workers</strong> for your job
+            We found
+
+<strong>
+{workers.length}
+{showingAll ? ' matching workers' : ' best matches'}
+</strong> for your job
             {job && <span> — <strong>{job.title}</strong></span>}
           </div>
         </div>
@@ -233,6 +259,13 @@ export default function QuickMatch() {
                         </span>
                       ))}
                     </div>
+                     
+                    <button
+            onClick={() => navigate(`/worker/${worker.id}/job/${jobId}`)}
+               style={{ background: '#fff', color: '#0F6E56', border: '1.5px solid #0F6E56', padding: '8px 20px', borderRadius: '9px', fontSize: '13px', fontWeight: '600', cursor: 'pointer', width: '100%', marginBottom: '8px' }}
+               >
+               View full profile
+                   </button>
 
                     {/* HIRE BUTTON */}
                     <button
@@ -259,12 +292,29 @@ export default function QuickMatch() {
           <div style={{ fontSize: '12px', color: '#888', marginBottom: '8px' }}>
             Not satisfied with these options?
           </div>
-          <button
-            onClick={() => navigate('/jobs')}
-            style={{ background: 'transparent', color: '#0F6E56', border: '1.5px solid #0F6E56', padding: '8px 20px', borderRadius: '9px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}
-          >
-            Browse all jobs instead
-          </button>
+         {!showingAll && workers.length > 0 && (
+  <div style={{ marginTop: '1.5rem', textAlign: 'center' }}>
+    <div style={{ fontSize: '12px', color: '#888', marginBottom: '8px' }}>
+      Want to see more workers?
+    </div>
+
+    <button
+      onClick={loadMoreWorkers}
+      style={{
+        background: 'transparent',
+        color: '#0F6E56',
+        border: '1.5px solid #0F6E56',
+        padding: '8px 20px',
+        borderRadius: '9px',
+        fontSize: '13px',
+        fontWeight: '600',
+        cursor: 'pointer'
+      }}
+    >
+      View More {job?.category?.replace('_', ' ')}s
+    </button>
+  </div>
+)}
         </div>
 
       </div>

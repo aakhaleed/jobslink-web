@@ -1,11 +1,12 @@
  import { useState, useEffect, useRef } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams,  useNavigate } from 'react-router-dom'
 import Layout from '../components/Layout'
 import useAuthStore from '../store/authStore'
-import { getJob, assignWorker, markJobComplete } from '../api/jobs.api'
+import { getJob, assignWorker, markJobComplete, updateJob} from '../api/jobs.api'
 import { placeBid } from '../api/bids.api'
 import { fundEscrow, releasePayment } from '../api/wallet.api'
 import { submitRating } from '../api/ratings.api'
+import { raiseDispute } from '../api/disputes.api'
 import toast from 'react-hot-toast'
 import { FiLock, FiCheckCircle, FiAlertCircle, FiX, FiMapPin, FiClock, FiMessageSquare } from 'react-icons/fi'
 import ConfirmModal from '../components/ConfirmModal'
@@ -28,6 +29,7 @@ const statusStyles = {
 
 export default function JobDetail() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const { user } = useAuthStore()
   const escrowRef = useRef(null)
   const { confirm, showConfirm, hideConfirm } = useConfirm()
@@ -41,6 +43,8 @@ export default function JobDetail() {
   const [ratingForm, setRatingForm] = useState({
     communication: 5, quality: 5, speed: 5, professionalism: 5, review_text: ''
   })
+  const [showDisputeModal, setShowDisputeModal] = useState(false)
+  const [disputeForm, setDisputeForm] = useState({ reason: 'poor_quality', description: '' })
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { fetchJob() }, [id])
@@ -151,6 +155,29 @@ export default function JobDetail() {
   })
 }
 
+  const handleSwitchToBidding = () => {
+    showConfirm({
+      title: 'Open this job for bidding?',
+      message: 'Any worker on JobsLink will be able to see and bid on this job. You can review and accept the best offer.',
+      confirmText: 'Yes, open for bidding',
+      cancelText: 'Not yet',
+      type: 'default',
+      onConfirm: async () => {
+        hideConfirm()
+        setActionLoading(true)
+        try {
+          await updateJob(id, { hire_type: 'bidding' })
+          toast.success('Job is now open for bidding!')
+          fetchJob()
+        } catch (err) {
+          toast.error(err.response?.data?.message || 'Could not switch job to bidding')
+        } finally {
+          setActionLoading(false)
+        }
+      }
+    })
+  }
+
   const handleRelease = () => {
   showConfirm({
     title: 'Release payment?',
@@ -177,6 +204,29 @@ export default function JobDetail() {
     }
   })
 }
+
+const handleRaiseDispute = async (e) => {
+    e.preventDefault()
+    if (!disputeForm.description.trim()) {
+      toast.error('Please describe the issue')
+      return
+    }
+    setActionLoading(true)
+    try {
+      await raiseDispute({
+        job_id: id,
+        reason: disputeForm.reason,
+        description: disputeForm.description
+      })
+      toast.success('Dispute submitted. Our team will review it shortly.')
+      setShowDisputeModal(false)
+      setDisputeForm({ reason: 'poor_quality', description: '' })
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not submit dispute')
+    } finally {
+      setActionLoading(false)
+    }
+  }
 
   const handlePlaceBid = async (e) => {
     e.preventDefault()
@@ -314,6 +364,62 @@ export default function JobDetail() {
               </form>
             </div>
           </div>
+       )}
+
+        {/* DISPUTE MODAL */}
+        {showDisputeModal && (
+          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+            <div style={{ background: '#fff', borderRadius: '16px', padding: '2rem', width: '100%', maxWidth: '460px', position: 'relative' }}>
+              <button onClick={() => setShowDisputeModal(false)} style={{ position: 'absolute', top: '1rem', right: '1rem', background: 'none', border: 'none', cursor: 'pointer', color: '#888' }}>
+                <FiX size={20} />
+              </button>
+              <div style={{ fontSize: '1.2rem', fontWeight: '700', marginBottom: '4px' }}>
+                Open a dispute
+              </div>
+              <div style={{ fontSize: '13px', color: '#888', marginBottom: '1.5rem' }}>
+                Tell us what went wrong. Our team will review before any payment is released.
+              </div>
+              <form onSubmit={handleRaiseDispute}>
+                <div style={{ marginBottom: '1rem' }}>
+                  <div style={{ fontSize: '12px', fontWeight: '600', color: '#555', marginBottom: '6px' }}>
+                    What's the issue?
+                  </div>
+                  <select
+                    value={disputeForm.reason}
+                    onChange={e => setDisputeForm({ ...disputeForm, reason: e.target.value })}
+                    style={inp}
+                  >
+                    <option value="poor_quality">Poor quality work</option>
+                    <option value="not_as_described">Not as described</option>
+                    <option value="no_show">Worker didn't show up / finish</option>
+                    <option value="payment_issue">Payment issue</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+                <div style={{ marginBottom: '1.2rem' }}>
+                  <div style={{ fontSize: '12px', fontWeight: '600', color: '#555', marginBottom: '6px' }}>
+                    Describe what happened
+                  </div>
+                  <textarea
+                    value={disputeForm.description}
+                    onChange={e => setDisputeForm({ ...disputeForm, description: e.target.value })}
+                    placeholder="Explain the issue in detail..."
+                    required
+                    rows={4}
+                    style={{ ...inp, resize: 'vertical' }}
+                  />
+                </div>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button type="submit" disabled={actionLoading} style={{ ...btn('#791F1F', '#fff'), flex: 1 }}>
+                    {actionLoading ? 'Submitting...' : 'Submit dispute'}
+                  </button>
+                  <button type="button" onClick={() => setShowDisputeModal(false)} style={{ ...btn('#f0f0f0', '#555'), flex: 1 }}>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
         )}
 
         {/* JOB HEADER */}
@@ -352,35 +458,60 @@ export default function JobDetail() {
           </div>
         </div>
 
-        {/* CLIENT — ASSIGNED STATE: FUND ESCROW */}
-        {isClient && job.status === 'assigned' && (
-          <div ref={escrowRef} style={{ background: '#fff', border: '2px solid #0F6E56', borderRadius: '14px', padding: '1.5rem', marginBottom: '1.2rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.5rem' }}>
-              <FiLock size={18} color="#0F6E56" />
-              <div style={{ fontSize: '14px', fontWeight: '700', color: '#0F6E56' }}>
-                Fund escrow to start the job
-              </div>
-            </div>
-            <div style={{ fontSize: '12px', color: '#666', marginBottom: '1rem', lineHeight: '1.6' }}>
-              Your payment of <strong>₦{Number(job.final_price || 0).toLocaleString()}</strong> will be held safely in escrow.
-              The worker only gets paid after you confirm the job is done.
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '1rem', background: '#f7f8f6', borderRadius: '10px', padding: '0.9rem' }}>
-              <div>
-                <div style={{ fontSize: '11px', color: '#888', marginBottom: '3px' }}>Total amount</div>
-                <div style={{ fontSize: '15px', fontWeight: '700' }}>₦{Number(job.final_price || 0).toLocaleString()}</div>
-              </div>
-              <div>
-                <div style={{ fontSize: '11px', color: '#888', marginBottom: '3px' }}>Worker receives (90%)</div>
-                <div style={{ fontSize: '15px', fontWeight: '700', color: '#0F6E56' }}>₦{(Number(job.final_price || 0) * 0.9).toLocaleString()}</div>
-              </div>
-            </div>
-            <button onClick={handleFundEscrow} disabled={actionLoading} style={{ ...btn('#0F6E56', '#fff'), width: '100%', justifyContent: 'center', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <FiLock size={14} />
-              {actionLoading ? 'Processing...' : 'Fund escrow now'}
-            </button>
-          </div>
-        )}
+        {/* CLIENT — QUICK MATCH: WAITING FOR WORKER TO ACCEPT */}
+{isClient && job.status === 'assigned' && job.hire_type === 'quick_match' && !job.worker_accepted && (
+  <div style={{
+    background: '#FFFBEB', border: '1px solid #FDE68A',
+    borderRadius: '14px', padding: '1.5rem', marginBottom: '1.2rem'
+  }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.5rem' }}>
+      <FiClock size={18} color="#D97706" />
+      <div style={{ fontSize: '14px', fontWeight: '700', color: '#92400E' }}>
+        Waiting for worker to accept
+      </div>
+    </div>
+    <div style={{ fontSize: '12px', color: '#B45309', lineHeight: '1.6' }}>
+      Your hire request has been sent. The worker needs to accept before you can fund escrow and start the job.
+      You can chat them while waiting.
+    </div>
+  </div>
+)}
+
+{/* CLIENT — ASSIGNED STATE: FUND ESCROW */}
+{isClient && job.status === 'assigned' && (job.hire_type !== 'quick_match' || job.worker_accepted === true) && (
+  <div ref={escrowRef} style={{ background: '#fff', border: '2px solid #0F6E56', borderRadius: '14px', padding: '1.5rem', marginBottom: '1.2rem' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.5rem' }}>
+      <FiLock size={18} color="#0F6E56" />
+      <div style={{ fontSize: '14px', fontWeight: '700', color: '#0F6E56' }}>
+        Fund escrow to start the job
+      </div>
+    </div>
+    <div style={{ fontSize: '12px', color: '#666', marginBottom: '1rem', lineHeight: '1.6' }}>
+      Your payment of <strong>₦{Number(job?.final_price || 0).toLocaleString()}</strong> will be held safely in escrow.
+      The worker only gets paid after you confirm the job is done.
+    </div>
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '1rem', background: '#f7f8f6', borderRadius: '10px', padding: '0.9rem' }}>
+      <div>
+        <div style={{ fontSize: '11px', color: '#888', marginBottom: '3px' }}>Total amount</div>
+        <div style={{ fontSize: '15px', fontWeight: '700' }}>₦{Number(job?.final_price || 0).toLocaleString()}</div>
+      </div>
+      <div>
+        <div style={{ fontSize: '11px', color: '#888', marginBottom: '3px' }}>Worker receives (90%)</div>
+        <div style={{ fontSize: '15px', fontWeight: '700', color: '#0F6E56' }}>
+          ₦{(Number(job?.final_price || 0) * 0.9).toLocaleString()}
+        </div>
+      </div>
+    </div>
+    <button
+      onClick={handleFundEscrow}
+      disabled={actionLoading}
+      style={{ ...btn('#0F6E56', '#fff'), width: '100%', justifyContent: 'center', display: 'flex', alignItems: 'center', gap: '6px' }}
+    >
+      <FiLock size={14} />
+      {actionLoading ? 'Processing...' : 'Fund escrow now'}
+    </button>
+  </div>
+)}
 
         {/* CLIENT — AWAITING CONFIRMATION */}
         {isClient && job.status === 'awaiting_confirmation' && (
@@ -400,7 +531,10 @@ export default function JobDetail() {
                 <FiCheckCircle size={14} style={{ marginRight: '6px' }} />
                 {actionLoading ? 'Processing...' : 'Confirm & release payment'}
               </button>
-              <button style={{ ...btn('#FCEBEB', '#791F1F'), flex: 1, border: '1px solid #F7C1C1' }}>
+              <button
+                onClick={() => setShowDisputeModal(true)}
+                style={{ ...btn('#FCEBEB', '#791F1F'), flex: 1, border: '1px solid #F7C1C1' }}
+              >
                 <FiAlertCircle size={14} style={{ marginRight: '6px' }} />
                 Open dispute
               </button>
@@ -504,6 +638,37 @@ export default function JobDetail() {
               <button style={{ ...btn('#0F6E56', '#fff'), display: 'flex', alignItems: 'center', gap: '5px' }}>
                 <FiMessageSquare size={13} />
                 Chat
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* BIDS SECTION — client sees bids when job is open */}
+                {/* CLIENT — QUICK MATCH JOB REOPENED (worker declined or hire expired) */}
+        {isClient && job.status === 'open' && job.hire_type === 'quick_match' && (
+          <div style={{ background: '#fff', border: '2px solid #EF9F27', borderRadius: '14px', padding: '1.5rem', marginBottom: '1.2rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.5rem' }}>
+              <FiAlertCircle size={18} color="#EF9F27" />
+              <div style={{ fontSize: '14px', fontWeight: '700', color: '#92400E' }}>
+                This job needs a worker
+              </div>
+            </div>
+            <div style={{ fontSize: '12px', color: '#666', marginBottom: '1.2rem', lineHeight: '1.6' }}>
+              Your last hire request wasn't accepted. You can try Quick Match with another worker, or open this job up for bidding so any worker can apply.
+            </div>
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <button
+                onClick={() => navigate(`/quick-match/${id}`)}
+                style={{ ...btn('#0F6E56', '#fff'), flex: 1 }}
+              >
+                Try Quick Match again
+              </button>
+              <button
+                onClick={handleSwitchToBidding}
+                disabled={actionLoading}
+                style={{ ...btn('#f0f0f0', '#555'), flex: 1 }}
+              >
+                Open for bidding
               </button>
             </div>
           </div>

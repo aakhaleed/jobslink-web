@@ -11,3 +11,6 @@ export const markJobComplete = (id) => api.put(`/jobs/${id}/complete`)
 export const getOngoingJobs = () => api.get('/jobs/client/my-jobs')
 export const getQuickMatch = (jobId) => api.get(`/jobs/quick-match/${jobId}`)
 export const quickMatchHire = (jobId, workerId) => api.post(`/jobs/${jobId}/hire/${workerId}`)
+export const getMatchedWorkers = (jobId, page = 1) =>
+  api.get(`/jobs/${jobId}/matched-workers?page=${page}`)
+export const respondToHire = (jobId, action) => api.put(`/jobs/${jobId}/respond-hire`, { action })

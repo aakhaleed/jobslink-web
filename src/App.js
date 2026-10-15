@@ -22,6 +22,10 @@ import OngoingJobs from './pages/OngoingJobs'
 import CompletedJobs from './pages/CompletedJobs'
 import QuickMatch from './pages/QuickMatch'
 import WorkerSetup from './pages/WorkerSetup'
+import WorkerPublicProfile from './pages/WorkerProfile' 
+import HireRequest from './pages/HireRequest'
+import ForgotPassword from './pages/ForgotPassword'
+import ResetPassword from './pages/ResetPassword'
 
 // Protected route — redirects to login if not authenticated
 const ProtectedRoute = ({ children }) => {
@@ -51,6 +55,11 @@ export default function App() {
       <Route path="/completed" element={<ProtectedRoute><CompletedJobs /></ProtectedRoute>} />
       <Route path="/quick-match/:jobId" element={<ProtectedRoute><QuickMatch /></ProtectedRoute>} />
       <Route path="/setup-profile" element={<ProtectedRoute><WorkerSetup /></ProtectedRoute>} />
+      <Route path="/worker/:workerId" element={<ProtectedRoute><WorkerPublicProfile /></ProtectedRoute>} />
+      <Route path="/worker/:workerId/job/:jobId" element={<ProtectedRoute><WorkerPublicProfile /></ProtectedRoute>} />
+      <Route path="/hire-request/:jobId" element={<ProtectedRoute><HireRequest /></ProtectedRoute>} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
     </Routes>
   )
 }
